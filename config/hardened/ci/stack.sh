@@ -44,7 +44,8 @@ prepare() {
     openssl rand -hex 24 > "$secrets/db-password"
     openssl rand -hex 24 > "$secrets/master-password"
     openssl rand -hex 24 > "$secrets/keystore-password"
-    printf '%sAa1!\n' "$(openssl rand -hex 16)" > "$client/admin-password"
+    # Fineract's password policy rejects consecutive repeated characters; tr -s squeezes them out.
+    printf '%s!Kq7\n' "$(openssl rand -hex 16 | tr -s '0-9a-f')" > "$client/admin-password"
     printf 'password\n' > "$client/mifos-password"
     if [[ -n ${GITHUB_ACTIONS:-} ]]; then
         for file in "$secrets/db-password" "$secrets/master-password" "$secrets/keystore-password" "$client/admin-password"; do
@@ -52,17 +53,17 @@ prepare() {
         done
     fi
 
-    openssl req -x509 -newkey rsa:3072 -sha256 -days 2 -nodes -subj "/CN=Fineract hardened CI CA" \
+    openssl req -x509 -newkey rsa:3072 -sha256 -days 90 -nodes -subj "/CN=Fineract hardened CI CA" \
         -keyout "$keys/ca.key" -out "$client/ca.crt" 2> /dev/null
     openssl req -newkey rsa:3072 -nodes -subj "/CN=localhost" -keyout "$keys/server.key" -out "$keys/server.csr" 2> /dev/null
     printf 'subjectAltName=DNS:localhost,DNS:fineract,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' > "$keys/server.ext"
-    openssl x509 -req -sha256 -days 2 -in "$keys/server.csr" -CA "$client/ca.crt" -CAkey "$keys/ca.key" -CAcreateserial \
+    openssl x509 -req -sha256 -days 90 -in "$keys/server.csr" -CA "$client/ca.crt" -CAkey "$keys/ca.key" -CAcreateserial \
         -extfile "$keys/server.ext" -out "$keys/server.crt" 2> /dev/null
     openssl pkcs12 -export -name fineract -inkey "$keys/server.key" -in "$keys/server.crt" -certfile "$client/ca.crt" \
         -passout "file:$secrets/keystore-password" -out "$secrets/keystore.p12"
     openssl x509 -noout -fingerprint -sha256 -in "$keys/server.crt" | cut -d= -f2 > "$client/server-fingerprint"
 
-    openssl req -x509 -newkey rsa:2048 -sha256 -days 2 -nodes -subj "/CN=tls-probe" \
+    openssl req -x509 -newkey rsa:2048 -sha256 -days 90 -nodes -subj "/CN=tls-probe" \
         -addext "subjectAltName=DNS:tls-probe,DNS:localhost" -keyout "$probe/probe.key" -out "$probe/probe.crt" 2> /dev/null
 
     # The containers run as unprivileged users that differ from the runner user.

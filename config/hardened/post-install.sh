@@ -49,7 +49,7 @@
 #   FINERACT_ADMIN_PASSWORD_FILE      file holding that account's password
 #   FINERACT_NEW_ADMIN_USERNAME       named administrator to create and continue as
 #   FINERACT_NEW_ADMIN_PASSWORD_FILE  file holding its password (12-50 characters, upper and lower case,
-#                                     digit and special character)
+#                                     digit and special character, no repeated character in a row)
 #   FINERACT_NEW_ADMIN_EMAIL          its e-mail address (needed only when it is created)
 #   FINERACT_NEW_ADMIN_FIRSTNAME, FINERACT_NEW_ADMIN_LASTNAME, FINERACT_NEW_ADMIN_ROLE (Super user)
 #   FINERACT_LOCKOUT_MAX_ATTEMPTS, FINERACT_LOCKOUT_EXEMPT_USERS, FINERACT_SEEDED_USERS_TO_DELETE,

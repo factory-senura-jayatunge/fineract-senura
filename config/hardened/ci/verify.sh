@@ -83,7 +83,7 @@ json() {
 }
 
 new_password() {
-    printf '%sAa1!\n' "$(openssl rand -hex 16)" > "$1"
+    printf '%s!Kq7\n' "$(openssl rand -hex 16 | tr -s '0-9a-f')" > "$1"
     chmod 600 "$1"
     [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$(cat "$1")"
     return 0
@@ -344,7 +344,7 @@ else
     record "Logs: failed sign-ins appear in the access log" FAIL "no 401 entries"
 fi
 if grep -qE 'profiles? (is|are) active.*hardened' "$LOG"; then
-    record "Logs: startup records the hardened profile" PASS "$(grep -oE 'profiles? (is|are) active[^,}]*' "$LOG" | head -n 1 | tr -d '\134')"
+    record "Logs: startup records the hardened profile" PASS "$(grep -oE 'profiles? (is|are) active[^,}]*' "$LOG" | head -n 1 | tr -d '\134"')"
 else
     record "Logs: startup records the hardened profile" FAIL "no active-profile line naming hardened"
 fi
