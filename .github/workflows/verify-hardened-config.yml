@@ -78,6 +78,9 @@ jobs:
           max-heap: '4g'
           workers-max: '2'
 
+      - name: Build the Avro Java SDK
+        run: ./gradlew --no-daemon --console=plain :fineract-avro-schemas:buildJavaSdk
+
       - name: Build the image
         run: ./gradlew --no-daemon --console=plain :fineract-provider:jibDockerBuild -Djib.to.image="$FINERACT_IMAGE" -x test -x cucumber -x buildJavaSdk
 

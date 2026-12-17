@@ -117,11 +117,18 @@ logs() {
     done
 }
 
+prepared() {
+    if [[ ! -f $CI_WORK/compose.env ]]; then
+        echo "stack.sh: the stack was never prepared; nothing to do"
+        return 1
+    fi
+}
+
 case ${1:-} in
     prepare) prepare ;;
     up) up ;;
-    logs) logs "${2:?usage: stack.sh logs DIR}" ;;
-    down) compose down -v --remove-orphans ;;
+    logs) if prepared; then logs "${2:?usage: stack.sh logs DIR}"; fi ;;
+    down) if prepared; then compose down -v --remove-orphans; fi ;;
     *)
         echo "usage: $0 prepare|up|logs DIR|down" >&2
         exit 64
