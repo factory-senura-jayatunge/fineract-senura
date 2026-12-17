@@ -1,0 +1,123 @@
+#
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#
+
+# Builds the Fineract image, runs it with the "hardened" profile behind config/hardened/preflight.sh,
+# applies config/hardened/post-install.sh and checks the result end to end. The results table and
+# the reports are uploaded as the "hardening-evidence" artifact.
+
+name: Verify Hardened Production Configuration
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: ["develop"]
+    paths:
+      - "fineract-provider/src/main/resources/application-hardened.properties"
+      - "fineract-provider/src/main/resources/application.properties"
+      - "fineract-provider/src/main/resources/logback-spring.xml"
+      - "config/hardened/**"
+      - ".github/workflows/verify-hardened-config.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify hardened profile
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      FINERACT_IMAGE: fineract:hardened-ci
+
+    steps:
+      - name: Prepare work directories
+        run: |
+          echo "CI_WORK=$RUNNER_TEMP/hardened-ci" >> "$GITHUB_ENV"
+          echo "RESULTS_DIR=$RUNNER_TEMP/hardening-evidence" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/hardened-ci" "$RUNNER_TEMP/hardening-evidence"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'zulu'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Apply Gradle memory budget
+        uses: $/.github/actions/gradle-memory-budget
+        with:
+          max-heap: '4g'
+          workers-max: '2'
+
+      - name: Build the image
+        run: ./gradlew --no-daemon --console=plain :fineract-provider:jibDockerBuild -Djib.to.image="$FINERACT_IMAGE" -x test -x cucumber -x buildJavaSdk
+
+      - name: Test preflight.sh inside the image
+        env:
+          PREFLIGHT_IMAGE: ${{ env.FINERACT_IMAGE }}
+        run: config/hardened/ci/test-preflight.sh
+
+      - name: Prepare the stack
+        run: config/hardened/ci/stack.sh prepare
+
+      - name: Start the stack with the hardened profile
+        run: config/hardened/ci/stack.sh up
+
+      - name: Verify the running deployment
+        run: config/hardened/ci/verify.sh
+
+      - name: Collect container logs
+        if: always()
+        run: config/hardened/ci/stack.sh logs "$RESULTS_DIR/logs"
+
+      - name: Summarize results
+        if: always()
+        run: |
+          # shellcheck source=config/hardened/ci/lib.sh
+          . config/hardened/ci/lib.sh
+          status=0
+          summarize || status=$?
+          cat "$RESULTS_DIR/results.md" >> "$GITHUB_STEP_SUMMARY" 2> /dev/null || true
+          exit "$status"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hardening-evidence
+          path: ${{ env.RESULTS_DIR }}
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop the stack
+        if: always()
+        run: config/hardened/ci/stack.sh down
