@@ -306,7 +306,7 @@ The project uses [Lombok](https://projectlombok.org/) to reduce boilerplate code
 
 ### Dependency Upgrades
 
-This project uses a number of 3rd-party libraries. We have set up [Renovate's bot](https://github.com/renovatebot/github-action) to automatically raise Pull Requests for our review when new dependencies are available.
+This project uses a number of 3rd-party libraries. Dependabot (configured in [.github/dependabot.yml](.github/dependabot.yml)) automatically raises Pull Requests for our review when new dependencies are available.
 
 Our `ClasspathHellDuplicatesCheckRuleTest` detects classes that appear in more than 1 JAR.  If a version bump in [build.gradle](https://github.com/apache/fineract/blob/develop/build.gradle) causes changes in transitives dependencies, then you may have to add related `exclude` to our [dependencies.gradle](https://github.com/apache/fineract/search?q=dependencies.gradle).  Running `./gradlew dependencies` helps to understand what is required.
 

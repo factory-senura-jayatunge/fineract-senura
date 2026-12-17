@@ -1,3 +1,45 @@
+# Security policy for fineract-senura
+
+This repository is `factory-senura-jayatunge/fineract-senura`, a fork of Apache Fineract
+that we build and run in production. This section covers security problems in **this fork
+and our deployment of it**. The Apache Fineract threat model further down still applies to
+the code we take from upstream.
+
+## Reporting a vulnerability
+
+Report privately through GitHub's private vulnerability reporting:
+<https://github.com/factory-senura-jayatunge/fineract-senura/security/advisories/new>
+(the **Security** tab, then **Report a vulnerability**).
+
+Do not open a public issue or pull request for a security problem, and do not include
+real customer data in a report.
+
+If the problem is in upstream Apache Fineract code and also affects the Apache project,
+please report it to Apache as well, following
+[their process](https://github.com/apache/fineract/blob/develop/CONTRIBUTING.md#security-reports).
+We will coordinate with them before anything is disclosed.
+
+## What happens after you report
+
+| Step | Target |
+|---|---|
+| Acknowledge the report | within 3 business days |
+| Triage and agree a severity | within 5 business days |
+| Fix or mitigate a **critical** issue | within 7 days of triage |
+| Fix or mitigate a **high** issue | within 30 days of triage |
+| Fix or mitigate a **medium** issue | within 90 days of triage |
+| Fix a **low** issue | in the next planned release |
+
+We keep you informed in the private advisory thread, and we credit reporters who want to be
+credited once a fix is released.
+
+## Supported versions
+
+Only the current `develop` branch of this fork, which is what we build and deploy, receives
+security fixes. We do not maintain older builds or the Apache release lines (`1.x` tags)
+separately.
+
+---
 # Apache Fineract Threat Model
 
 This document is for security researchers [privately submitting](https://fineract.apache.org/#contribute) security reports and for Fineract PMC members handling these reports.

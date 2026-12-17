@@ -2,7 +2,8 @@ name: Fineract CI
 
 on:
   # A merge to develop does not start this workflow. The schedule starts the full suite and the
-  # DockerHub publish on the last develop commit every 8 hours: 00:23, 08:23 and 16:23 UTC.
+  # DockerHub publish on the last develop commit every 8 hours: 00:23, 08:23 and 16:23 UTC
+  # (in apache/fineract only; on this fork scheduled runs skip every job and nothing is published).
   # A push to a release branch starts the full suite.
   schedule:
     - cron: '23 */8 * * *'
@@ -16,9 +17,9 @@ on:
       - '1.*'
     paths-ignore:
       - '**/*.md'
+  # No paths-ignore for pull requests: "CI result" is a required check on develop, and a
+  # workflow skipped by a path filter never reports it, which would block the merge.
   pull_request:
-    paths-ignore:
-      - '**/*.md'
   workflow_dispatch:
     inputs:
       upload_artifacts:
@@ -220,10 +221,54 @@ jobs:
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
       SONARCLOUD_TOKEN: ${{ secrets.SONARCLOUD_TOKEN }}
 
-  publish-dockerhub:
+  # The upstream "publish-dockerhub" job is removed: this fork does not publish container images.
+  # publish-dockerhub.yml also refuses to run outside apache/fineract, including manual runs.
+
+  build-sbom:
     needs: build-core
-    uses: $/.github/workflows/publish-dockerhub.yml
+    uses: $/.github/workflows/build-sbom.yml
     secrets:
       DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-      DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USER }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  # The one check that branch rules on develop require for the full build. It passes only when
+  # every build and test job above succeeded, so a skipped or cancelled job also fails it.
+  # SonarQube is not included: this fork has no SonarCloud project or secrets.
+  ci-result:
+    name: CI result
+    if: ${{ always() && github.event_name != 'schedule' }}
+    needs:
+      - build-core
+      - build-embeddable-progressive-loan-jar
+      - build-docker-image
+      - build-documentation
+      - run-quality-checks
+      - run-cucumber-tests
+      - run-integrations-tests-on-postgresql
+      - run-integrations-tests-on-mysql
+      - run-integrations-tests-on-mariadb
+      - run-e2e-tests
+      - run-war-smoke-test
+      - run-liquibase-only-on-postgresql
+      - run-messaging-smoke-tests
+      - run-api-backward-compatibility
+      - run-generated-client-api-method-compatibility
+      - run-liquibase-backward-compatibility
+      - run-liquibase-ddl-safety
+      - run-liquibase-dml-safety
+      - run-regression-safety-db-changes
+      - build-sbom
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check that every CI job succeeded
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$NEEDS_JSON" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error title=CI result::These jobs did not succeed: ${failed}"
+            exit 1
+          fi
+          echo "All CI jobs succeeded."

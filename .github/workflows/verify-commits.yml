@@ -17,37 +17,66 @@
 
 name: Fineract Signed Commits Check
 
+# Report only: this job lists GitHub's signature verification for each commit in the pull
+# request and never fails. Signed commits on develop are enforced by the "Require signed
+# commits" branch rule on GitHub instead. Pull request commits may be unsigned: they are
+# squash-merged, and GitHub signs the squash commit. Upstream syncs are merged with a merge
+# commit, which the branch rule only allows when every commit in them is verified.
+
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   verify-signatures:
-    name: Verify Commit Signatures
+    name: Report Commit Signatures
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Fetch base branch
+      - name: Report signature verification
         env:
-          BASE_REF: ${{ github.base_ref }}
-        run: git fetch origin "$BASE_REF"
-
-      - name: Verify signatures
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          chmod +x scripts/verify-signed-commits.sh
-          ./scripts/verify-signed-commits.sh \
-            --base-ref "origin/$BASE_REF" \
-            --head-ref "$HEAD_SHA" \
-            --strict
+          set -uo pipefail
+
+          if ! rows=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/commits?per_page=100" \
+              --jq '.[] | [.sha[0:12], (.commit.verification.verified | tostring), .commit.verification.reason] | @tsv'); then
+            echo "::warning title=Commit signatures::Could not read the commits of this pull request."
+            exit 0
+          fi
+
+          {
+            echo "## Commit signatures (report only)"
+            echo
+            echo "| Commit | Verified by GitHub | Reason |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          total=0
+          unverified=0
+          while IFS=$'\t' read -r sha verified reason; do
+            [ -z "$sha" ] && continue
+            total=$((total + 1))
+            echo "| \`${sha}\` | ${verified} | ${reason} |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$verified" = "true" ]; then
+              echo "Verified: ${sha}"
+            else
+              unverified=$((unverified + 1))
+              echo "::warning title=Unverified commit::Commit ${sha} is not verified by GitHub (${reason})."
+            fi
+          done <<< "$rows"
+
+          {
+            echo
+            echo "${unverified} of ${total} commit(s) are not verified."
+            if [ "$unverified" -gt 0 ]; then
+              echo "Use **Squash and merge**: GitHub signs the squash commit. A merge commit is blocked by the develop rules while unverified commits are included."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "${unverified} of ${total} commit(s) are not verified (report only)."

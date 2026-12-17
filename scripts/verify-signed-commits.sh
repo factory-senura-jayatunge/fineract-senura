@@ -63,33 +63,49 @@ fi
 
 UNSIGNED_COUNT=0
 
+report_problem() {
+    local title="$1" detail="$2"
+    UNSIGNED_COUNT=$((UNSIGNED_COUNT + 1))
+    if [ -n "$GITHUB_ACTIONS" ]; then
+        echo "::error title=$title::Commit $SHORT_HASH by $AUTHOR: $detail"
+    else
+        echo "❌ $title: $SHORT_HASH - $SUBJECT ($AUTHOR): $detail"
+    fi
+}
+
+# %G? statuses: G good, U good but validity unknown, N none, B bad, X expired signature,
+# Y expired key, R revoked key, E cannot be checked here (e.g. the public key or the SSH
+# allowed signers file is missing). Only G and U count as signed; E fails as well, because
+# a signature that cannot be checked is not evidence of anything.
 while IFS=$'\x1f' read -r HASH SIG_STATUS AUTHOR SUBJECT; do
     [ -z "$HASH" ] && continue
     SHORT_HASH="${HASH:0:7}"
 
     case "$SIG_STATUS" in
-        N)
-            UNSIGNED_COUNT=$((UNSIGNED_COUNT + 1))
-            if [ -n "$GITHUB_ACTIONS" ]; then
-                echo "::error title=Unsigned Commit::Commit $SHORT_HASH by $AUTHOR is not signed."
-            else
-                echo "❌ Unsigned: $SHORT_HASH - $SUBJECT ($AUTHOR)"
-            fi
-            ;;
-        *)
+        G)
             echo "✅ Signed: $SHORT_HASH - $SUBJECT"
             ;;
+        U)
+            echo "✅ Signed (key validity unknown): $SHORT_HASH - $SUBJECT"
+            ;;
+        N) report_problem "Unsigned Commit" "not signed" ;;
+        B) report_problem "Bad Signature" "the signature does not match the commit" ;;
+        X) report_problem "Expired Signature" "the signature has expired" ;;
+        Y) report_problem "Expired Key" "signed with an expired key" ;;
+        R) report_problem "Revoked Key" "signed with a revoked key" ;;
+        E) report_problem "Unverifiable Signature" "the signature cannot be checked here (missing key or allowed signers file)" ;;
+        *) report_problem "Unknown Signature Status" "git reported status '$SIG_STATUS'" ;;
     esac
 done <<< "$COMMITS"
 
 echo ""
-echo "Summary: $UNSIGNED_COUNT unsigned commit(s) found."
+echo "Summary: $UNSIGNED_COUNT commit(s) without a valid signature."
 
 if [ "$STRICT_MODE" = true ] && [ "$UNSIGNED_COUNT" -gt 0 ]; then
     if [ -n "$GITHUB_ACTIONS" ]; then
-        echo "::error::$UNSIGNED_COUNT unsigned commit(s). See CONTRIBUTING.md#signing-your-commits"
+        echo "::error::$UNSIGNED_COUNT commit(s) without a valid signature. See CONTRIBUTING.md#signing-your-commits"
     else
-        echo "❌ $UNSIGNED_COUNT unsigned commit(s). See CONTRIBUTING.md#signing-your-commits"
+        echo "❌ $UNSIGNED_COUNT commit(s) without a valid signature. See CONTRIBUTING.md#signing-your-commits"
     fi
     exit 1
 fi

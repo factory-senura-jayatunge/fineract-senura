@@ -1,0 +1,36 @@
+# Code owners for fineract-senura.
+#
+# The repository has one maintainer, so every path has the same owner. The sensitive
+# paths are still listed one by one so that ownership stays explicit when more
+# maintainers are added: give each line the person or team responsible for it.
+# Later lines take precedence over earlier ones.
+
+*                                            @factory-senura-jayatunge
+
+# CI/CD, repository automation and these ownership rules
+/.github/                                    @factory-senura-jayatunge
+/.gitleaksignore                             @factory-senura-jayatunge
+/scripts/                                    @factory-senura-jayatunge
+/.github/scripts/                            @factory-senura-jayatunge
+
+# Security policy and authentication / authorization code
+/SECURITY.md                                 @factory-senura-jayatunge
+/fineract-security/                          @factory-senura-jayatunge
+
+# Application configuration (application.properties, keystore, logging, Liquibase master files)
+/fineract-provider/src/main/resources/       @factory-senura-jayatunge
+
+# Database schema and seed data changes
+**/db/changelog/**                           @factory-senura-jayatunge
+
+# Build and dependency definitions
+/build.gradle                                @factory-senura-jayatunge
+/settings.gradle                             @factory-senura-jayatunge
+/gradle.properties                           @factory-senura-jayatunge
+/buildSrc/                                   @factory-senura-jayatunge
+/gradle/                                     @factory-senura-jayatunge
+
+# Deployment examples and container configuration
+/config/                                     @factory-senura-jayatunge
+/docker/                                     @factory-senura-jayatunge
+/kubernetes/                                 @factory-senura-jayatunge

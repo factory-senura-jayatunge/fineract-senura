@@ -1,5 +1,12 @@
-# https://issues.apache.org/jira/browse/FINERACT-1453
-# https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/configuration-options-for-dependency-updates
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# Dependabot is the only dependency update bot for this fork (the upstream renovate.json was
+# removed because the Renovate app is not installed here). Titles use the "chore(deps):" prefix
+# so that they pass the PR title check.
+#
+# Dependabot alerts for Java dependencies come from the dependency graph that
+# .github/workflows/dependency-submission.yml submits; Dependabot's own Gradle parsing does not
+# see the versions managed in buildSrc.
 
 version: 2
 updates:
@@ -8,8 +15,7 @@ updates:
     schedule:
       interval: "daily"
     commit-message:
-      # Prefix all commit messages with "FINERACT-2968: "
-      prefix: "FINERACT-2968: "
+      prefix: "chore(deps)"
     cooldown:
       default-days: 7
   - package-ecosystem: "docker"
@@ -17,7 +23,39 @@ updates:
     schedule:
       interval: "daily"
     commit-message:
-      # Prefix all commit messages with "FINERACT-2968: "
-      prefix: "FINERACT-2968: "
+      prefix: "chore(deps)"
     cooldown:
       default-days: 7
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      gradle-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    # Carried over from the removed renovate.json.
+    ignore:
+      - dependency-name: "com.gradle.develocity"
+      # Liquibase 5 moved to the FSL-1.1-ALv2 licence (https://issues.apache.org/jira/browse/LEGAL-721).
+      - dependency-name: "org.liquibase:liquibase-core"
+        versions: ["[5.0.0,)"]
+      - dependency-name: "org.liquibase.ext:liquibase-postgresql"
+        versions: ["[5.0.0,)"]
+      # Swagger needs exactly jaxb-runtime 2.3.6.
+      - dependency-name: "org.glassfish.jaxb:jaxb-runtime"
+        versions: ["[2.3.7,)"]
+      # fineract-client needs the 1.x line (javax.annotation.Generated). Dependabot cannot limit an
+      # ignore rule to one file, so this also holds back the 3.x version used elsewhere.
+      - dependency-name: "jakarta.annotation:jakarta.annotation-api"
+        versions: ["[2.0.0,)"]
+      - dependency-name: "com.sun.mail:jakarta.mail"
+        versions: ["[2.1.0,)"]
+      - dependency-name: "com.icegreen:greenmail-junit5"
+        versions: ["[2.1.0,)"]

@@ -1,18 +1,43 @@
-## Description
+## Summary
 
-Describe the changes made and why they were made. (Ignore if these details are present on the associated Apache Fineract JIRA ticket.)
+<!-- What changed, and why. One or two short paragraphs. -->
 
-## Checklist
+## Linked ticket
 
-Please make sure these boxes are checked before submitting your pull request - thanks!
+<!-- Optional. A link to the ticket, issue or request this change comes from. -->
 
-- [ ] Write the commit message as per [our guidelines](https://github.com/apache/fineract/blob/develop/CONTRIBUTING.md#pull-requests)
-- [ ] Acknowledge that we will not review PRs that are not passing the build _("green")_ - it is your responsibility to get a proposed PR to pass the build, not primarily the project's maintainers.
-- [ ] Create/update [unit or integration tests](https://fineract.apache.org/docs/current/#_testing) for verifying the changes made.
-- [ ] Follow our [coding conventions](https://cwiki.apache.org/confluence/display/FINERACT/Coding+Conventions).
-- [ ] Add required Swagger annotation and update API documentation at fineract-provider/src/main/resources/static/legacy-docs/apiLive.htm with details of any API changes
-- [ ] [This PR must not be a "code dump"](https://cwiki.apache.org/confluence/display/FINERACT/Pull+Request+Size+Limit). Large changes can be made in a branch, with assistance. Ask for help on the [developer mailing list](https://fineract.apache.org/#contribute).
-- [ ] If merging this PR resolves a JIRA issue, I will mark that issue as resolved and set "Fix Version/s" appropriately.
-- [ ] I followed the [AI Policy](https://github.com/apache/fineract/blob/develop/CONTRIBUTING.md#ai-policy).
+## Risk and impact
 
-Your assigned reviewer(s) will follow our [guidelines for code reviews](https://cwiki.apache.org/confluence/display/FINERACT/Code+Review+Guide).
+<!-- What could break, who or what is affected (API, database schema, configuration,
+     security, performance), and how bad it would be. Say "Low: docs only" when that is all. -->
+
+- Risk level: Low / Medium / High
+- Areas affected:
+
+## Testing done
+
+<!-- How you checked the change: tests added or run, manual steps, CI jobs that cover it. -->
+
+## Rollback
+
+<!-- How to undo this change if it causes a problem after merge (for example: revert this PR;
+     a database migration needs a follow-up changeset; a configuration value must be reset). -->
+
+## Self-review checklist
+
+Every box must be ticked before merging. This repository has a single maintainer, so this
+review replaces a second reviewer; leave a comment on the PR if an item does not apply and why.
+
+- [ ] I read the full diff on GitHub, file by file, including generated and configuration files.
+- [ ] The summary above explains what changed and why, and the title follows the title check
+      (`type(scope): description`, for example `fix(loan): correct schedule rounding`).
+- [ ] Risk and impact are filled in, including any database, API, configuration or security effect.
+- [ ] Tests cover the change, or "Testing done" says why none are needed.
+- [ ] "Rollback" says how to undo the change.
+- [ ] No secrets, credentials, keys or personal data are added (the secret scan passed).
+- [ ] Changes to security settings, authentication, permissions, CI workflows or Liquibase changelogs
+      were checked a second time.
+- [ ] All required checks passed. None were skipped or overridden.
+- [ ] Merge method: **Squash and merge** for our own changes; **Create a merge commit** only for
+      syncs from upstream `apache/fineract` (the `develop` rules require signed commits, and the merge
+      commit keeps upstream history so later syncs stay clean).
