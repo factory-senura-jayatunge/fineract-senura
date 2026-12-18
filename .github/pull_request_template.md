@@ -38,6 +38,6 @@ review replaces a second reviewer; leave a comment on the PR if an item does not
 - [ ] Changes to security settings, authentication, permissions, CI workflows or Liquibase changelogs
       were checked a second time.
 - [ ] All required checks passed. None were skipped or overridden.
-- [ ] Merge method: **Squash and merge** for our own changes; **Create a merge commit** only for
-      syncs from upstream `apache/fineract` (the `develop` rules require signed commits, and the merge
-      commit keeps upstream history so later syncs stay clean).
+- [ ] Merge method: **Squash and merge** for our own changes. **Create a merge commit** for syncs
+      from upstream `apache/fineract` (it keeps upstream history, so later syncs stay clean) and for
+      Dependabot pull requests (their commits are signed by GitHub, and the merge commit keeps them).

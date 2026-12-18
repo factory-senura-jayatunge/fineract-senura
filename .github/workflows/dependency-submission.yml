@@ -3,15 +3,26 @@ name: Dependency Submission
 # Submits the resolved Gradle dependency graph to GitHub, so that the dependency graph and
 # Dependabot alerts include Fineract's Java dependencies (including the versions managed in
 # buildSrc, which GitHub cannot read from the build files on its own).
+#
+# On develop it submits the graph. On a pull request that changes the build, it only generates
+# the graph and keeps it as an artifact (no write permission), which shows the submission
+# would work before the change is merged.
 
 on:
   push:
     branches:
       - develop
+  pull_request:
+    paths:
+      - '.github/workflows/dependency-submission.yml'
+      - '**/*.gradle'
+      - 'buildSrc/**'
+      - 'gradle/**'
+      - 'gradle.properties'
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions: {}
@@ -19,6 +30,7 @@ permissions: {}
 jobs:
   dependency-submission:
     name: Submit Gradle dependency graph
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -27,6 +39,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The build reads its version from git and fails in a shallow clone.
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
 
       - name: Set up JDK 25
@@ -37,3 +52,30 @@ jobs:
 
       - name: Submit the dependency graph
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+  dependency-graph-dry-run:
+    name: Generate Gradle dependency graph (dry run)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The build reads its version from git and fails in a shallow clone.
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'zulu'
+
+      - name: Generate the dependency graph
+        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          dependency-graph: generate-and-upload
