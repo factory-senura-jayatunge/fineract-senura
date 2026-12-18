@@ -1,80 +1,36 @@
-name: Fineract PR Compliance
+name: PR Title Check
+
+# Pull request titles follow Conventional Commits, so the squash commit on develop
+# (which takes the PR title) says what kind of change it is:
+#   type(optional-scope)!: description
+# Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, security.
+# Examples: "fix(loan): correct schedule rounding", "chore(deps): bump liquibase",
+#           "chore(upstream): sync apache/fineract develop".
+# No external ticket tracker is needed. Link a ticket in the PR description when there is one.
 
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
 
-permissions:
-  pull-requests: read
+permissions: {}
 
 jobs:
   verify-title:
-    name: Validate Jira Ticket ID
+    name: Validate PR title
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Verify Title Format
-        id: pr_title
+      - name: Check the title format
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
 
-          regex="^(FINERACT-[0-9]+): "
+          regex='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|security)(\([a-z0-9._/-]+\))?!?: [^[:space:]].{2,}$'
 
           if [[ ! "$PR_TITLE" =~ $regex ]]; then
-            echo "::error::PR title '$PR_TITLE' is invalid."
-            echo "::error::It must start with a Jira Ticket ID (e.g., 'FINERACT-123: Description...')."
+            echo "::error title=Invalid PR title::The title must look like 'type(scope): description', for example 'fix(loan): correct schedule rounding'."
+            echo "::error::Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, security. The scope is optional, lower case."
             exit 1
           fi
-          echo "jira_id=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-          echo "Success: PR title references ${BASH_REMATCH[1]}."
-
-      - name: Verify Jira Story Status
-        env:
-          JIRA_ID: ${{ steps.pr_title.outputs.jira_id }}
-        run: |
-          set -euo pipefail
-
-          python3 <<'PY'
-          import json
-          import os
-          import sys
-          import urllib.error
-          import urllib.request
-
-          jira_id = os.environ["JIRA_ID"]
-          browse_url = f"https://issues.apache.org/jira/browse/{jira_id}"
-          api_url = f"https://issues.apache.org/jira/rest/api/2/issue/{jira_id}?fields=status"
-          request = urllib.request.Request(
-              api_url,
-              headers={
-                  "Accept": "application/json",
-                  "User-Agent": "apache-fineract-pr-compliance-check",
-              },
-          )
-
-          try:
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  issue = json.load(response)
-          except urllib.error.HTTPError as error:
-              if error.code == 404:
-                  print(f"::error title=Jira issue not found::{jira_id} does not exist in Apache Jira: {browse_url}")
-              else:
-                  print(f"::error title=Jira lookup failed::Apache Jira returned HTTP {error.code} for {jira_id}: {browse_url}")
-              sys.exit(1)
-          except (TimeoutError, urllib.error.URLError) as error:
-              print(f"::error title=Jira lookup failed::Could not reach Apache Jira for {jira_id}: {error}")
-              sys.exit(1)
-
-          status = issue.get("fields", {}).get("status", {}).get("name", "")
-          normalized_status = status.strip().upper()
-          if normalized_status not in {"OPEN", "IN PROGRESS"}:
-              print(
-                  f"::error title=Jira issue status not allowed::{jira_id} has status '{status}'. "
-                  f"Expected 'Open' or 'In Progress': {browse_url}"
-              )
-              sys.exit(1)
-
-          print(f"Success: {jira_id} exists and has status '{status}': {browse_url}")
-          PY
+          echo "PR title format is valid."

@@ -24,17 +24,21 @@ jobs:
   build:
     # Publish the develop image after a scheduled develop build.
     # Publish the image of a 1.* release tag after a push of the tag, or after a manual run on the tag.
+    # Never publish from a fork: images go to Apache's apache/fineract repository on Docker Hub.
     if: >-
       ${{
+        github.repository == 'apache/fineract' &&
         (
-          (github.event_name == 'push' || github.event_name == 'schedule') &&
-          github.ref_type == 'branch' &&
-          github.ref_name == 'develop'
-        ) ||
-        (
-          (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.release_tag)) &&
-          github.ref_type == 'tag' &&
-          startsWith(github.ref_name, '1.')
+          (
+            (github.event_name == 'push' || github.event_name == 'schedule') &&
+            github.ref_type == 'branch' &&
+            github.ref_name == 'develop'
+          ) ||
+          (
+            (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.release_tag)) &&
+            github.ref_type == 'tag' &&
+            startsWith(github.ref_name, '1.')
+          )
         )
       }}
     runs-on: ubuntu-26.04
@@ -119,7 +123,8 @@ jobs:
   backfill:
     # Publish the image of an older release tag. The workflow files of that tag cannot publish it.
     # Start this workflow manually from develop and give the release tag.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag }}
+    # Never publish from a fork (see the build job).
+    if: ${{ github.repository == 'apache/fineract' && github.event_name == 'workflow_dispatch' && inputs.release_tag }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
