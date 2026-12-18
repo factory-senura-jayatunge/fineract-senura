@@ -20,7 +20,9 @@ package org.apache.fineract.integrationtests;
 
 import static org.apache.fineract.client.feign.util.FeignCalls.fail;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import feign.FeignException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -95,10 +97,10 @@ public class LoginRetryLimitIntegrationTest extends FeignIntegrationTest {
         assertEquals(HEAD_OFFICE_ID, readHeadOfficeId(username, PASSWORD), "correct password before any failure");
 
         for (int attempt = 1; attempt <= MAX_LOGIN_RETRIES; attempt++) {
-            assertEquals(401, readHeadOfficeExpectingFailure(username, WRONG_PASSWORD).getStatus(), "wrong password");
+            assertEquals(401, readHeadOfficeExpectingUnauthorized(username, WRONG_PASSWORD), "wrong password");
         }
 
-        assertEquals(401, readHeadOfficeExpectingFailure(username, PASSWORD).getStatus(), "correct password once locked");
+        assertEquals(401, readHeadOfficeExpectingUnauthorized(username, PASSWORD), "correct password once locked");
     }
 
     @Test
@@ -154,8 +156,12 @@ public class LoginRetryLimitIntegrationTest extends FeignIntegrationTest {
         return ok(() -> userClient.offices().retrieveOneOffice(HEAD_OFFICE_ID)).getId();
     }
 
-    private CallFailedRuntimeException readHeadOfficeExpectingFailure(String username, String password) {
+    /**
+     * The HTTP Basic entry point answers with Spring's default error body, which FineractErrorDecoder does not wrap, so
+     * the client throws Feign's own exception here rather than the one {@code FeignCalls.fail} expects.
+     */
+    private int readHeadOfficeExpectingUnauthorized(String username, String password) {
         FineractFeignClient userClient = FineractFeignClientHelper.createNewFineractFeignClient(username, password);
-        return fail(() -> userClient.offices().retrieveOneOffice(HEAD_OFFICE_ID));
+        return assertThrows(FeignException.Unauthorized.class, () -> userClient.offices().retrieveOneOffice(HEAD_OFFICE_ID)).status();
     }
 }
