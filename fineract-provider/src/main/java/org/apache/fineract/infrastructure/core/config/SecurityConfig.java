@@ -48,6 +48,7 @@ import org.apache.fineract.infrastructure.security.filter.DatabaseUnavailableAwa
 import org.apache.fineract.infrastructure.security.filter.TenantAwareBasicAuthenticationFilter;
 import org.apache.fineract.infrastructure.security.filter.TwoFactorAuthenticationFilter;
 import org.apache.fineract.infrastructure.security.service.AuthTenantDetailsService;
+import org.apache.fineract.infrastructure.security.service.LoginAttemptEventListener;
 import org.apache.fineract.infrastructure.security.service.PlatformUserDetailsChecker;
 import org.apache.fineract.infrastructure.security.service.TemporaryPasswordAwareAuthenticationProvider;
 import org.apache.fineract.infrastructure.security.service.TenantAwareJpaPlatformUserDetailsService;
@@ -57,10 +58,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -89,6 +92,8 @@ public class SecurityConfig {
 
     @Autowired
     private ApplicationContext applicationContext;
+    @Autowired
+    private LoginAttemptEventListener loginAttemptEventListener;
     @Autowired
     private TenantAwareJpaPlatformUserDetailsService userDetailsService;
     @Autowired
@@ -277,6 +282,8 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManagerBean() throws Exception {
         ProviderManager providerManager = new ProviderManager(authProvider());
         providerManager.setEraseCredentialsAfterAuthentication(false);
+        ApplicationEventPublisher loginAttemptRecorder = loginAttemptEventListener::onAuthenticationEvent;
+        providerManager.setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher(loginAttemptRecorder));
         return providerManager;
     }
 
