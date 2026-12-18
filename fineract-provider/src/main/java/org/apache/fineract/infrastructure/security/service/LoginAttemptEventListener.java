@@ -24,7 +24,6 @@ import org.apache.fineract.useradministration.domain.AppUser;
 import org.apache.fineract.useradministration.domain.AppUserRepository;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.context.event.EventListener;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
@@ -45,8 +44,21 @@ public class LoginAttemptEventListener {
     private final AppUserRepository appUserRepository;
     private final CacheManager cacheManager;
 
+    /**
+     * Records a sign-in attempt from Spring Security's authentication events. It is called directly on the request
+     * thread rather than as an application event listener: Fineract multicasts application events asynchronously
+     * without the tenant context, which the lookups here need.
+     */
     @Transactional
-    @EventListener
+    public void onAuthenticationEvent(final Object event) {
+        if (event instanceof AbstractAuthenticationFailureEvent failureEvent) {
+            onAuthenticationFailure(failureEvent);
+        } else if (event instanceof AuthenticationSuccessEvent successEvent) {
+            onAuthenticationSuccess(successEvent);
+        }
+    }
+
+    @Transactional
     public void onAuthenticationFailure(final AbstractAuthenticationFailureEvent event) {
         if (!configurationDomainService.isMaxLoginRetriesEnabled()) {
             return;
@@ -77,7 +89,6 @@ public class LoginAttemptEventListener {
     }
 
     @Transactional
-    @EventListener
     public void onAuthenticationSuccess(final AuthenticationSuccessEvent event) {
         Authentication authentication = event.getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof AppUser user)) {
