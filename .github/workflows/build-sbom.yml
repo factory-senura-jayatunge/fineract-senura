@@ -63,12 +63,15 @@ jobs:
       - name: Generate the CycloneDX SBOM
         run: ./gradlew --no-daemon --console=plain cyclonedxBom -x buildJavaSdk
 
+      # build/reports/cyclonedx-direct/ also exists, but it only describes the root project,
+      # which has no runtime classpath, so it lists no components.
       - name: Check the SBOM
         run: |
           set -euo pipefail
-          bom=$(find build/reports -maxdepth 2 -name 'bom.json' | head -n 1)
-          if [ -z "$bom" ]; then
-            echo "::error::No bom.json under build/reports."
+          bom=build/reports/cyclonedx/bom.json
+          if [ ! -s "$bom" ]; then
+            echo "::error::The aggregate SBOM ${bom} was not written."
+            find . -path '*/build/reports/cyclonedx*' -name 'bom.json' -print
             exit 1
           fi
           count=$(jq '.components | length' "$bom")
@@ -77,11 +80,17 @@ jobs:
             echo "::error::The SBOM lists no components."
             exit 1
           fi
+          # fineract-provider ships on Spring; if spring-core is missing, the runtime
+          # dependencies of the application were not captured.
+          if ! jq -e '[.components[] | select(.group == "org.springframework" and .name == "spring-core")] | length > 0' "$bom" >/dev/null; then
+            echo "::error::The SBOM does not list org.springframework:spring-core."
+            exit 1
+          fi
 
       - name: Upload the SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-cyclonedx
-          path: build/reports/cyclonedx*/
+          path: build/reports/cyclonedx/
           if-no-files-found: error
           retention-days: 90
