@@ -60,6 +60,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -89,6 +90,8 @@ public class SecurityConfig {
 
     @Autowired
     private ApplicationContext applicationContext;
+    @Autowired
+    private AuthenticationEventPublisher authenticationEventPublisher;
     @Autowired
     private TenantAwareJpaPlatformUserDetailsService userDetailsService;
     @Autowired
@@ -277,6 +280,7 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManagerBean() throws Exception {
         ProviderManager providerManager = new ProviderManager(authProvider());
         providerManager.setEraseCredentialsAfterAuthentication(false);
+        providerManager.setAuthenticationEventPublisher(authenticationEventPublisher);
         return providerManager;
     }
 
