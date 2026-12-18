@@ -44,6 +44,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
@@ -190,6 +192,36 @@ class LoginAttemptEventListenerTest {
         assertEquals(1, user.getFailedLoginAttempts());
         assertFalse(user.isAccountNonLocked());
         verify(appUserRepository, times(1)).saveAndFlush(user);
+    }
+
+    @Test
+    void shouldRecordAttemptsPublishedBySpringSecurity() {
+        when(configurationDomainService.isMaxLoginRetriesEnabled()).thenReturn(true);
+        when(configurationDomainService.retrieveMaxLoginRetries()).thenReturn(3);
+        when(cacheManager.getCache("users")).thenReturn(usersCache);
+        when(cacheManager.getCache("usersByUsername")).thenReturn(usersByUsernameCache);
+
+        AppUser user = buildUser("user");
+        user.updateLoginRetryLimitEnabled(true);
+        when(appUserRepository.findAppUserByName("user")).thenReturn(user);
+
+        DefaultAuthenticationEventPublisher publisher = new DefaultAuthenticationEventPublisher(listener::onAuthenticationEvent);
+        UsernamePasswordAuthenticationToken attempt = new UsernamePasswordAuthenticationToken("user", "bad");
+
+        publisher.publishAuthenticationFailure(new BadCredentialsException("bad"), attempt);
+        publisher.publishAuthenticationFailure(new BadCredentialsException("bad"), attempt);
+        assertEquals(2, user.getFailedLoginAttempts());
+
+        publisher.publishAuthenticationSuccess(new UsernamePasswordAuthenticationToken(user, "pass", user.getAuthorities()));
+        assertEquals(0, user.getFailedLoginAttempts());
+
+        for (int attemptNo = 1; attemptNo <= 3; attemptNo++) {
+            publisher.publishAuthenticationFailure(new BadCredentialsException("bad"), attempt);
+        }
+        assertFalse(user.isAccountNonLocked());
+
+        publisher.publishAuthenticationFailure(new LockedException("locked"), attempt);
+        assertEquals(3, user.getFailedLoginAttempts());
     }
 
     private AppUser buildUser(String username) {
