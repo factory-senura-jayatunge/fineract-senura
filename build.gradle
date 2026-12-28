@@ -409,6 +409,17 @@ file("${rootDir}/custom").eachDir { companyDir ->
     }
 }
 
+// Opt-in: the build never changes Git configuration by itself. See CONTRIBUTING.md, "Git hooks".
+tasks.register('installGitHooks', Exec) {
+    group = 'build setup'
+    description = 'Configures Git to run the checked-in hooks in .githooks (sets core.hooksPath).'
+    workingDir = rootDir
+    commandLine 'git', 'config', 'core.hooksPath', '.githooks'
+    doLast {
+        println 'Git hooks installed from .githooks. Remove them with: git config --unset core.hooksPath'
+    }
+}
+
 // License headers are enforced by Spotless (spotlessCheck; spotlessApply adds them). The text comes from
 // APACHE_LICENSETEXT.md, wrapped in each file type's comment style. The delimiter only matches straight after an exact
 // header at the top of a file, or at the very start of a file without one: spotlessApply adds a missing header but

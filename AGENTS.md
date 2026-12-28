@@ -62,6 +62,18 @@ Background and instructions:
 Where the documentation and the reference implementations
 disagree, follow the reference implementations.
 
+## Before committing
+
+Run `./gradlew installGitHooks` once per clone. It points Git at
+the pre-commit hook in [`.githooks`](./.githooks), which checks
+the staged files for conflict markers, whitespace errors,
+secrets (gitleaks), Liquibase changelog problems and Spotless
+violations before each commit. When Spotless fails, run the
+`spotlessApply` command the hook prints, review the changes and
+stage them again. Do not bypass the hook with `--no-verify` to
+get a commit through; fix what it reports. See
+`CONTRIBUTING.md`, "Git hooks".
+
 ## Skills
 
 Step-by-step instructions for some common tasks are kept as

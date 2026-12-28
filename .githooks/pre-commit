@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# ---------------------------------------------------------------------------
+# pre-commit
+#
+# Runs, before each commit and only on the staged files, the checks CI would
+# otherwise fail the pull request on:
+#
+#   whitespace  conflict markers and whitespace errors (git diff --cached --check)
+#   gitleaks    secrets in the staged changes, using .gitleaksignore, like the
+#               required "Secret scan (gitleaks)" check
+#   liquibase   changelog registration and DDL safety, when changelog XML is staged
+#   spotless    spotlessCheck for the Gradle projects that own the staged files
+#
+# Install once per clone with `./gradlew installGitHooks` (or
+# `git config core.hooksPath .githooks`). See CONTRIBUTING.md, "Git hooks".
+#
+# Skip some checks with a comma-separated list, for example:
+#   FINERACT_HOOKS_SKIP=spotless git commit ...
+# Skip all of them with `git commit --no-verify`. CI still runs every check.
+# ---------------------------------------------------------------------------
+set -euo pipefail
+export LC_ALL=C
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+FAILED=()
+
+skipped() { [[ ",${FINERACT_HOOKS_SKIP:-}," == *",$1,"* ]]; }
+step() { printf '[pre-commit] %s\n' "$*"; }
+fail() { FAILED+=("$1"); printf '[pre-commit] FAILED: %s\n' "$2" >&2; }
+
+# Added, copied, modified and renamed files; deletions need no checks.
+STAGED=()
+while IFS= read -r -d '' file; do
+    STAGED+=("$file")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [[ ${#STAGED[@]} -eq 0 ]]; then
+    exit 0
+fi
+
+# ---- whitespace ------------------------------------------------------------
+# Markdown uses trailing spaces as line breaks and .bat files keep CRLF endings.
+if ! skipped whitespace; then
+    step "Checking staged changes for conflict markers and whitespace errors"
+    if ! git --no-pager diff --cached --check -- . ':(exclude)*.md' ':(exclude)*.bat' ':(exclude)*.cmd'; then
+        fail whitespace "conflict markers or whitespace errors in the lines above. Fix them and stage the files again."
+    fi
+fi
+
+# ---- gitleaks --------------------------------------------------------------
+if ! skipped gitleaks; then
+    if command -v gitleaks > /dev/null 2>&1; then
+        step "Scanning staged changes for secrets (gitleaks)"
+        if ! gitleaks git --pre-commit --staged --redact --verbose --no-banner --log-level warn .; then
+            fail gitleaks "gitleaks found possible secrets. Remove real secrets (and rotate them). If a finding is an example or test value, add its fingerprint to .gitleaksignore with a comment."
+        fi
+    else
+        step "gitleaks is not installed, so the secret scan is skipped. CI still runs it; install it (for example 'brew install gitleaks') to catch secrets before they are committed."
+    fi
+fi
+
+# ---- liquibase -------------------------------------------------------------
+CHANGELOGS=()
+for file in "${STAGED[@]}"; do
+    case "$file" in
+        */db/changelog/*.xml | */db/custom-changelog/*.xml) CHANGELOGS+=("$file") ;;
+    esac
+done
+
+if [[ ${#CHANGELOGS[@]} -gt 0 ]] && ! skipped liquibase; then
+    step "Checking Liquibase changelog registration"
+    if ! ./scripts/check-liquibase-changelog-registration.sh; then
+        fail liquibase "a changelog part is not registered correctly (see above)."
+    fi
+
+    step "Checking Liquibase DDL safety for ${#CHANGELOGS[@]} staged changelog file(s)"
+    ddl_files="$(IFS=,; echo "${CHANGELOGS[*]}")"
+    if ! ./scripts/check-liquibase-ddl-safety.sh --files "$ddl_files" --config config/liquibase; then
+        fail liquibase "unsafe DDL in a staged changelog (see above)."
+    fi
+fi
+
+# ---- spotless --------------------------------------------------------------
+# Maps a file to the Gradle project that owns it: the nearest enclosing directory
+# with a build.gradle that settings.gradle includes. Anything else (buildSrc, the
+# included querydsl plugin build, top-level files) belongs to the root project,
+# whose Spotless formats cover non-Java files across the whole tree.
+is_included_project() {
+    local dir="$1"
+    case "$dir" in
+        custom/*/*/* | custom/docker) return 0 ;;
+        */*) return 1 ;;
+    esac
+    grep -Eq "^include[[:space:]]+':?${dir}'" settings.gradle
+}
+
+project_of() {
+    local dir
+    dir="$(dirname "$1")"
+    while [[ "$dir" != "." ]]; do
+        if [[ -f "$dir/build.gradle" ]] && is_included_project "$dir"; then
+            echo ":${dir//\//:}"
+            return
+        fi
+        dir="$(dirname "$dir")"
+    done
+    echo ":"
+}
+
+if ! skipped spotless; then
+    PROJECTS=()
+    PARTIAL=()
+    for file in "${STAGED[@]}"; do
+        case "$file" in
+            *.java | *.gradle | *.xml | *.properties | *.yml | *.json | *.sql | *.vm | *.jsp | *.gitignore | *.openapi-generator-ignore) ;;
+            *) continue ;;
+        esac
+        project="$(project_of "$file")"
+        if [[ " ${PROJECTS[*]-} " != *" $project "* ]]; then
+            PROJECTS+=("$project")
+        fi
+        if ! git diff --quiet -- "$file"; then
+            PARTIAL+=("$file")
+        fi
+    done
+
+    if [[ ${#PROJECTS[@]} -gt 0 ]]; then
+        TASKS=()
+        for project in "${PROJECTS[@]}"; do
+            if [[ "$project" == ":" ]]; then
+                TASKS+=(":spotlessCheck")
+            else
+                TASKS+=("$project:spotlessCheck")
+            fi
+        done
+        step "Running Spotless: ${TASKS[*]}"
+        if [[ ${#PARTIAL[@]} -gt 0 ]]; then
+            step "Note: Spotless checks the working tree, and these staged files also have unstaged changes: ${PARTIAL[*]}"
+        fi
+        if ! ./gradlew --quiet "${TASKS[@]}" -x buildJavaSdk; then
+            apply_tasks="${TASKS[*]}"
+            fail spotless "formatting or license header violations. Run './gradlew ${apply_tasks//spotlessCheck/spotlessApply}', review the changes and stage them again."
+        fi
+    fi
+fi
+
+if [[ ${#FAILED[@]} -gt 0 ]]; then
+    printf '[pre-commit] Commit blocked by: %s\n' "${FAILED[*]}" >&2
+    printf '[pre-commit] To skip a check, set FINERACT_HOOKS_SKIP=%s (CI still runs it).\n' "$(IFS=,; echo "${FAILED[*]}")" >&2
+    exit 1
+fi
+step "All checks passed"
