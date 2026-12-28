@@ -1,0 +1,31 @@
+= JPA Diagnostics Properties
+
+Fineract can count the SQL statements that EclipseLink sends to the database for each HTTP request and log a warning when a request looks like it contains an N+1 query: one query followed by one more query per row it returned, typically caused by reading a lazily loaded association in a loop. Statements are grouped by their SQL text with `?` placeholders, so the warning names the repeated statement. Statements served from the persistence context or the cache, and statements run through `JdbcTemplate`, are not counted.
+
+The same counting is available in tests through `QueryCounter.start()` in `org.apache.fineract.infrastructure.core.diagnostics.jpa`, which returns a scope with the statement count and the repeated SELECT statements.
+
+.JPA Diagnostics Properties
+|===
+|Name |Env Variable |Default Value |Description
+
+|fineract.jpa.statementLoggingEnabled
+|FINERACT_STATEMENT_LOGGING_ENABLED
+|false
+|If set to true, EclipseLink logs every SQL statement with its parameters.
+
+|fineract.jpa.query-count.enabled
+|FINERACT_JPA_QUERY_COUNT_ENABLED
+|false
+|If set to true, the SQL statements of each HTTP request are counted, and a warning is logged for each possible N+1 query and for requests over the statement limit. The total count of every request is logged at DEBUG level by `QueryCountingFilter`.
+
+|fineract.jpa.query-count.repeated-select-threshold
+|FINERACT_JPA_QUERY_COUNT_REPEATED_SELECT_THRESHOLD
+|10
+|A request that executes the same SELECT statement at least this many times is reported as a possible N+1 query. 0 turns this check off.
+
+|fineract.jpa.query-count.max-statements-per-request
+|FINERACT_JPA_QUERY_COUNT_MAX_STATEMENTS_PER_REQUEST
+|100
+|A request that executes more SQL statements than this through JPA is reported. 0 turns this check off.
+
+|===

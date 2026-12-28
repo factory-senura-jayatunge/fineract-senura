@@ -484,6 +484,16 @@ public class FineractProperties {
         private boolean statementLoggingEnabled;
         private int expressionQueryCacheMaxSize;
         private int updateCallCacheMaxSize;
+        private FineractJpaQueryCountProperties queryCount = new FineractJpaQueryCountProperties();
+    }
+
+    @Getter
+    @Setter
+    public static class FineractJpaQueryCountProperties {
+
+        private boolean enabled;
+        private int repeatedSelectThreshold = 10;
+        private int maxStatementsPerRequest = 100;
     }
 
     @Getter
