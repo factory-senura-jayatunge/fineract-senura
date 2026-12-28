@@ -7,6 +7,8 @@ include::properties-database.adoc[leveloffset=+1]
 
 include::properties-pool.adoc[leveloffset=+1]
 
+include::properties-jpa.adoc[leveloffset=+1]
+
 include::properties-ssl.adoc[leveloffset=+1]
 
 include::properties-authentication.adoc[leveloffset=+1]
