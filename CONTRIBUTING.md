@@ -252,6 +252,27 @@ Window > Java > Code Style and import the aforementioned [config/fineractdev-for
 You could also use Checkstyle directly in your IDE, but you don't have to: it may just be more convenient for you.  For Eclipse, use https://checkstyle.org/eclipse-cs/ and load our checkstyle.xml into it. For IntelliJ you can use [CheckStyle-IDEA](https://plugins.jetbrains.com/plugin/1065-checkstyle-idea).
 
 
+### Git hooks
+
+The repository ships a pre-commit hook in [.githooks](.githooks) that runs the fast checks from CI on the files you are committing, so problems show up before you push. Install it once per clone:
+```bash
+./gradlew installGitHooks
+```
+This sets `core.hooksPath` to `.githooks`, so later changes to the hook apply without reinstalling. Remove it with `git config --unset core.hooksPath`.
+
+The hook checks only the staged files, and runs each check only when a staged file needs it:
+
+| Check | What it runs | When |
+| --- | --- | --- |
+| `whitespace` | `git diff --cached --check`: conflict markers and whitespace errors (Markdown and `.bat` files excluded) | Always |
+| `gitleaks` | `gitleaks git --pre-commit --staged`, using `.gitleaksignore`, like the required "Secret scan (gitleaks)" check | When [gitleaks](https://github.com/gitleaks/gitleaks) is installed; otherwise it prints a notice and continues |
+| `liquibase` | `scripts/check-liquibase-changelog-registration.sh` and `scripts/check-liquibase-ddl-safety.sh` on the staged changelogs | When a `db/changelog` or `db/custom-changelog` XML file is staged |
+| `spotless` | `spotlessCheck` for each Gradle project that owns a staged file | When a staged file is one Spotless formats (Java, Gradle, XML, properties, YAML, JSON, SQL, and so on) |
+
+If Spotless fails, the hook prints the `spotlessApply` command to fix it; review the result and stage it again. Spotless checks the working tree, so a file with unstaged changes is checked as it is on disk, and the hook says so. Checkstyle, SpotBugs, RAT and the tests need a compile and still run in CI and in a normal `./gradlew build`.
+
+To skip some checks for one commit, list them in `FINERACT_HOOKS_SKIP`, for example `FINERACT_HOOKS_SKIP=spotless,gitleaks git commit`. `git commit --no-verify` skips all of them. CI runs every check either way.
+
 ### Code Coverage
 
 Changed or added code should ideally have test coverage.
